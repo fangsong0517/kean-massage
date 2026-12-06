@@ -482,6 +482,13 @@
   }
   // 网络层不可达时置 dbBroken，页面顶部提示条会显示
   async function bmobFetch(path, options) {
+    options = options || {};
+    // 自动补鉴权头（GET/POST/PUT/DELETE 都要求带）
+    if (!options.headers) options.headers = {};
+    var h = bmobHeaders();
+    Object.keys(h).forEach(function (k) {
+      if (!options.headers[k]) options.headers[k] = h[k];
+    });
     var res;
     try {
       res = await fetch(BMOB_BASE + path, options);
@@ -534,7 +541,7 @@
 
   async function fetchAppointments() {
     try {
-      var data = await bmobFetch('?limit=1000');
+      var data = await bmobFetch('?limit=1000', { headers: bmobHeaders() });
       return ((data && data.results) || []).map(apiToApp);
     } catch (e) {
       console.error(e);
