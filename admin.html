@@ -4,27 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>岢安小儿推拿 · 管理后台</title>
-<script>
-// 多 CDN 加载 Supabase SDK：单个 CDN 不可达时自动换下一个，避免整页 JS 崩溃
-(function () {
-  var CDNS = [
-    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js',
-    'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js',
-    'https://lib.baomitu.com/supabase-js/2.45.4/supabase.min.js'
-  ];
-  var i = 0;
-  function load() {
-    if (window.supabase && window.supabase.createClient) { console.log('Supabase SDK 就绪'); return; }
-    if (i >= CDNS.length) { console.warn('所有 CDN 均加载失败，后台将进入仅登录模式'); return; }
-    var s = document.createElement('script');
-    s.src = CDNS[i++];
-    s.onload = function () { load(); };
-    s.onerror = function () { load(); };
-    document.head.appendChild(s);
-  }
-  load();
-})();
-</script>
 <style>
   :root {
     --ink: #1f2d2a;
@@ -574,98 +553,105 @@
 (function () {
   'use strict';
 
-  // Supabase 配置（由店主在 Supabase 项目设置里提供）
-  var SUPABASE_URL = 'https://jyfnhgqumwbxmpauuwwl.supabase.co';
-  var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp5Zm5oZ3VxbWJ3eG1wYXV1d2xsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1NjExMDQsImV4cCI6MjExMjEzNzEwNH0.K9ZdUS3mX0YbehV4Cx41bYIpffj17_Cajqjbmh2900E';
-
-  // 延迟创建客户端：CDN 脚本加载失败时降级为“仅登录”，不再整页崩溃
-  var supabase = null;
-  var dbBroken = false;
-
-  function getSupa() {
-    if (supabase) return supabase;
-    if (typeof window.supabase === 'undefined' || !window.supabase.createClient) {
-      dbBroken = true;
-      return null;
-    }
-    try {
-      supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-      dbBroken = false;
-      return supabase;
-    } catch (e) {
-      dbBroken = true;
-      return null;
-    }
-  }
-
-  function dbBanner(msg) {
-    var b = document.getElementById('dbBanner');
-    if (!b) return;
-    b.textContent = msg;
-    b.classList.remove('hidden');
-  }
+  // Bmob 配置（REST API，境内直连，无需加载任何外部 SDK）
+  var BMOB_APP_ID = '4c02a74ff59740c971db5316480ec197';
+  var BMOB_REST_KEY = 'fb9b615d7669d72572a13f75ff4d7106';
+  var BMOB_TABLE = 'appointments';
+  var BMOB_BASE = 'https://api.bmob.cn/1.0/classes/' + BMOB_TABLE;
 
   var PIN_KEY = 'kean_admin_pin';
   var SESSION_KEY = 'kean_session';
   var DEFAULT_PIN = '123456';
 
-  /* ---------- 数据层（Supabase 云端） ---------- */
-  // 表字段：id, date, session, service, child_name, child_age, phone, note, status, created_at
+  /* ---------- 数据层（Bmob 云端 REST） ---------- */
+  // 表 appointments 列：date, session, service, childName, childAge, phone, note, status
   var rows = []; // 缓存的预约（app 形态）
+  var dbBroken = false;
+
+  function bmobHeaders() {
+    return {
+      'X-Bmob-Application-Id': BMOB_APP_ID,
+      'X-Bmob-REST-API-Key': BMOB_REST_KEY,
+      'Content-Type': 'application/json'
+    };
+  }
+  async function bmobFetch(path, options) {
+    var res;
+    try {
+      res = await fetch(BMOB_BASE + path, options);
+    } catch (e) {
+      dbBroken = true;
+      throw e;
+    }
+    if (!res.ok) {
+      var msg = 'HTTP ' + res.status;
+      try {
+        var body = await res.json();
+        if (body && body.error) msg = body.error;
+      } catch (e2) {}
+      var err = new Error(msg);
+      err.status = res.status;
+      throw err;
+    }
+    dbBroken = false;
+    return res.json();
+  }
 
   function apiToApp(r) {
     return {
-      id: r.id,
+      id: r.objectId,
       date: r.date,
       session: r.session,
       service: r.service,
-      childName: r.child_name,
-      childAge: r.child_age,
+      childName: r.childName,
+      childAge: r.childAge,
       phone: r.phone,
       note: r.note || '',
       status: r.status || 'pending',
-      createdAt: r.created_at
+      createdAt: r.createdAt || ''
     };
   }
   function appToApi(a) {
     return {
-      id: a.id, date: a.date, session: a.session, service: a.service,
-      child_name: a.childName, child_age: a.childAge, phone: a.phone,
-      note: a.note || '', status: a.status || 'pending', created_at: a.createdAt
+      date: a.date, session: a.session, service: a.service,
+      childName: a.childName, childAge: a.childAge, phone: a.phone,
+      note: a.note || '', status: a.status || 'pending'
     };
   }
 
   async function loadAll() {
-    var client = getSupa();
-    if (!client) { rows = []; return; }
-    var res = await client.from('appointments').select('*');
-    if (res.error) { toast('读取数据失败：' + res.error.message); rows = []; return; }
-    rows = (res.data || []).map(apiToApp);
+    try {
+      var data = await bmobFetch('?limit=1000');
+      rows = ((data && data.results) || []).map(apiToApp);
+    } catch (e) {
+      rows = [];
+    }
   }
 
   async function insertAppt(a) {
-    var client = getSupa();
-    if (!client) throw new Error('云端连接失败');
-    var res = await client.from('appointments').insert([appToApi(a)]);
-    if (res.error) throw res.error;
+    var data = await bmobFetch('', {
+      method: 'POST',
+      headers: bmobHeaders(),
+      body: JSON.stringify(appToApi(a))
+    });
+    a.id = data.objectId;
   }
   async function updateStatus(id, status) {
-    var client = getSupa();
-    if (!client) throw new Error('云端连接失败');
-    var res = await client.from('appointments').update({ status: status }).eq('id', id);
-    if (res.error) throw res.error;
+    await bmobFetch('/' + id, {
+      method: 'PUT',
+      headers: bmobHeaders(),
+      body: JSON.stringify({ status: status })
+    });
   }
   async function deleteAppt(id) {
-    var client = getSupa();
-    if (!client) throw new Error('云端连接失败');
-    var res = await client.from('appointments').delete().eq('id', id);
-    if (res.error) throw res.error;
+    await bmobFetch('/' + id, { method: 'DELETE', headers: bmobHeaders() });
   }
   async function clearAll() {
-    var client = getSupa();
-    if (!client) throw new Error('云端连接失败');
-    var res = await client.from('appointments').delete().neq('id', '');
-    if (res.error) throw res.error;
+    // Bmob 无批量删除接口：逐条删除（前台量级足够）
+    var ids = rows.map(function (r) { return r.id; });
+    await Promise.all(ids.map(function (id) {
+      return deleteAppt(id).catch(function () {});
+    }));
   }
 
   /* ---------- tiny helpers ---------- */

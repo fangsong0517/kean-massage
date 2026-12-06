@@ -4,27 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>岢安小儿推拿 — 在线预约</title>
-<script>
-// 多 CDN 加载 Supabase SDK：单个 CDN 不可达时自动换下一个，避免整页 JS 崩溃
-(function () {
-  var CDNS = [
-    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js',
-    'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js',
-    'https://lib.baomitu.com/supabase-js/2.45.4/supabase.min.js'
-  ];
-  var i = 0;
-  function load() {
-    if (window.supabase && window.supabase.createClient) { console.log('Supabase SDK 就绪'); return; }
-    if (i >= CDNS.length) { console.warn('所有 CDN 均加载失败'); return; }
-    var s = document.createElement('script');
-    s.src = CDNS[i++];
-    s.onload = function () { load(); };
-    s.onerror = function () { load(); };
-    document.head.appendChild(s);
-  }
-  load();
-})();
-</script>
 <style>
   :root {
     --primary: #4a9b8e;
@@ -485,69 +464,101 @@
 (function() {
   'use strict';
 
-  // Supabase 配置（由店主在 Supabase 项目设置里提供）
-  var SUPABASE_URL = 'https://jyfnhgqumwbxmpauuwwl.supabase.co';
-  var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp5Zm5oZ3VxbWJ3eG1wYXV1d2xsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1NjExMDQsImV4cCI6MjExMjEzNzEwNH0.K9ZdUS3mX0YbehV4Cx41bYIpffj17_Cajqjbmh2900E';
+  // Bmob 配置（REST API，境内直连，无需加载任何外部 SDK）
+  var BMOB_APP_ID = '4c02a74ff59740c971db5316480ec197';
+  var BMOB_REST_KEY = 'fb9b615d7669d72572a13f75ff4d7106';
+  var BMOB_TABLE = 'appointments';
+  var BMOB_BASE = 'https://api.bmob.cn/1.0/classes/' + BMOB_TABLE;
 
   var phoneRegex = /^1[3-9]\d{9}$/;
-
-  // 延迟创建客户端：CDN 脚本加载失败时页面仍可用（预约会提示失败），不再整页崩溃
-  var supabase = null;
   var dbBroken = false;
 
-  function getSupa() {
-    if (supabase) return supabase;
-    if (typeof window.supabase === 'undefined' || !window.supabase.createClient) {
-      dbBroken = true;
-      return null;
-    }
+  function bmobHeaders() {
+    return {
+      'X-Bmob-Application-Id': BMOB_APP_ID,
+      'X-Bmob-REST-API-Key': BMOB_REST_KEY,
+      'Content-Type': 'application/json'
+    };
+  }
+  // 网络层不可达时置 dbBroken，页面顶部提示条会显示
+  async function bmobFetch(path, options) {
+    var res;
     try {
-      supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-      dbBroken = false;
-      return supabase;
+      res = await fetch(BMOB_BASE + path, options);
     } catch (e) {
       dbBroken = true;
-      return null;
+      throw e;
     }
+    if (!res.ok) {
+      var msg = 'HTTP ' + res.status;
+      try {
+        var body = await res.json();
+        if (body && body.error) msg = body.error;
+      } catch (e2) {}
+      var err = new Error(msg);
+      err.status = res.status;
+      throw err;
+    }
+    dbBroken = false;
+    return res.json();
   }
 
   // ---------- 云端数据层 ----------
-  // 表字段：id, date, session, service, child_name, child_age, phone, note, status, created_at
+  // 表 appointments 列：date, session, service, childName, childAge, phone, note, status
   function apiToApp(r) {
     return {
-      id: r.id,
+      id: r.objectId,
       date: r.date,
       session: r.session,
       service: r.service,
-      childName: r.child_name,
-      childAge: r.child_age,
+      childName: r.childName,
+      childAge: r.childAge,
       phone: r.phone,
       note: r.note || '',
       status: r.status || 'pending',
-      createdAt: r.created_at
+      createdAt: r.createdAt || ''
     };
   }
   function appToApi(a) {
     return {
-      id: a.id,
       date: a.date,
       session: a.session,
       service: a.service,
-      child_name: a.childName,
-      child_age: a.childAge,
+      childName: a.childName,
+      childAge: a.childAge,
       phone: a.phone,
       note: a.note || '',
-      status: a.status || 'pending',
-      created_at: a.createdAt
+      status: a.status || 'pending'
     };
   }
 
   async function fetchAppointments() {
-    var client = getSupa();
-    if (!client) return [];
-    var res = await client.from('appointments').select('*');
-    if (res.error) { console.error(res.error); return []; }
-    return (res.data || []).map(apiToApp);
+    try {
+      var data = await bmobFetch('?limit=1000');
+      return ((data && data.results) || []).map(apiToApp);
+    } catch (e) {
+      console.error(e);
+      return [];
+    }
+  }
+
+  function insertAppt(a) {
+    return bmobFetch('', {
+      method: 'POST',
+      headers: bmobHeaders(),
+      body: JSON.stringify(appToApi(a))
+    }).then(function (data) {
+      a.id = data.objectId;
+      return a;
+    });
+  }
+
+  function updateStatus(id, status) {
+    return bmobFetch('/' + id, {
+      method: 'PUT',
+      headers: bmobHeaders(),
+      body: JSON.stringify({ status: status })
+    });
   }
 
   // ---------- Helpers ----------
@@ -615,41 +626,30 @@
     if (!childAge) { errEl.textContent = '请填写宝宝年龄'; errEl.classList.add('show'); return; }
     if (!phoneRegex.test(phone)) { errEl.textContent = '请输入正确的11位手机号码'; errEl.classList.add('show'); return; }
 
-    var client = getSupa();
-    if (!client) {
-      errEl.textContent = '云端连接失败，请检查网络后刷新页面重试';
-      errEl.classList.add('show');
-      submitBtn.disabled = false;
-      submitBtn.textContent = '提交预约';
-      return;
-    }
-
     submitBtn.disabled = true;
     submitBtn.textContent = '提交中…';
 
-    var row = appToApi({
-      id: 'ap_' + Date.now() + '_' + Math.random().toString(36).slice(2,7),
-      date: date,
-      session: sessionEl.value,
-      service: service,
-      childName: childName,
-      childAge: childAge,
-      phone: phone,
-      note: note,
-      status: 'pending',
-      createdAt: Date.now()
-    });
-
-    var res = await client.from('appointments').insert([row]);
-
-    submitBtn.disabled = false;
-    submitBtn.textContent = '提交预约';
-
-    if (res.error) {
-      errEl.textContent = '提交失败，请稍后重试（' + (res.error.message || '网络错误') + '）';
+    try {
+      await insertAppt({
+        date: date,
+        session: sessionEl.value,
+        service: service,
+        childName: childName,
+        childAge: childAge,
+        phone: phone,
+        note: note,
+        status: 'pending'
+      });
+    } catch (e) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = '提交预约';
+      errEl.textContent = '提交失败：' + (e.message || '网络错误') + '，请稍后重试';
       errEl.classList.add('show');
       return;
     }
+
+    submitBtn.disabled = false;
+    submitBtn.textContent = '提交预约';
 
     showToast('预约提交成功，我们将尽快电话确认 🎉');
     form.reset();
@@ -777,18 +777,11 @@
     var id = pendingCancelId;
     pendingCancelId = null;
     modal.classList.remove('show');
-    var client = getSupa();
-    if (!client) {
-      showToast('云端连接失败，请刷新重试');
-      return;
-    }
-    var res = await client.from('appointments')
-      .update({ status: 'cancelled' })
-      .eq('id', id);
-    if (res.error) {
-      showToast('取消失败，请重试');
-    } else {
+    try {
+      await updateStatus(id, 'cancelled');
       showToast('预约已取消');
+    } catch (e) {
+      showToast('取消失败：' + (e.message || '网络错误'));
     }
     renderList(currentFilter);
   });
@@ -799,14 +792,8 @@
     }
   });
 
-  // ---------- Init（等 SDK 就绪再首次渲染，避免把加载中误判为断连） ----------
-  var sdkTries = 0;
-  function whenSdkReady(cb) {
-    if ((window.supabase && window.supabase.createClient) || sdkTries > 40) { cb(); return; }
-    sdkTries++;
-    setTimeout(function () { whenSdkReady(cb); }, 150);
-  }
-  whenSdkReady(function () { renderList('all'); });
+  // ---------- Init ----------
+  renderList('all');
 })();
 </script>
 </body>
