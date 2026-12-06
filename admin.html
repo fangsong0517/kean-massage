@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>岢安小儿推拿 · 管理后台</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
     --ink: #1f2d2a;
@@ -477,7 +478,7 @@
                 </div>
               </div>
               <div class="form-actions">
-                <button type="submit" class="btn btn-primary">保存预约</button>
+                <button type="submit" class="btn btn-primary" id="addSubmitBtn">保存预约</button>
                 <button type="button" class="btn" id="addResetBtn">清空</button>
               </div>
               <div class="form-msg" id="addMsg"></div>
@@ -512,12 +513,12 @@
             <div class="card-body">
               <div class="kv" style="margin-bottom:18px;">
                 <dt>预约总数</dt><dd id="dataCount">0 条</dd>
-                <dt>数据存储</dt><dd>本机浏览器 localStorage</dd>
+                <dt>数据存储</dt><dd>Supabase 云端数据库</dd>
                 <dt>前台页面</dt><dd><a href="index.html" target="_blank" style="color:var(--brand);">index.html</a></dd>
               </div>
               <button class="btn btn-danger" id="clearDataBtn">清空全部预约数据</button>
               <div class="muted" style="font-size:12px; margin-top:10px;">
-                清空后前台「我的预约」与后台数据将同时丢失，不可恢复。
+                清空后前台与后台数据将同时丢失，不可恢复。
               </div>
             </div>
           </div>
@@ -548,18 +549,67 @@
 (function () {
   'use strict';
 
-  var DATA_KEY = 'kean_appointments';
+  // Supabase 配置（由店主在 Supabase 项目设置里提供）
+  var SUPABASE_URL = 'https://jyfnhgqumwbxmpauuwwl.supabase.co';
+  var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp5Zm5oZ3VxbWJ3eG1wYXV1d2xsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1NjExMDQsImV4cCI6MjExMjEzNzEwNH0.K9ZdUS3mX0YbehV4Cx41bYIpffj17_Cajqjbmh2900E';
+
+  var supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
   var PIN_KEY = 'kean_admin_pin';
   var SESSION_KEY = 'kean_session';
   var DEFAULT_PIN = '123456';
 
+  /* ---------- 数据层（Supabase 云端） ---------- */
+  // 表字段：id, date, session, service, child_name, child_age, phone, note, status, created_at
+  var rows = []; // 缓存的预约（app 形态）
+
+  function apiToApp(r) {
+    return {
+      id: r.id,
+      date: r.date,
+      session: r.session,
+      service: r.service,
+      childName: r.child_name,
+      childAge: r.child_age,
+      phone: r.phone,
+      note: r.note || '',
+      status: r.status || 'pending',
+      createdAt: r.created_at
+    };
+  }
+  function appToApi(a) {
+    return {
+      id: a.id, date: a.date, session: a.session, service: a.service,
+      child_name: a.childName, child_age: a.childAge, phone: a.phone,
+      note: a.note || '', status: a.status || 'pending', created_at: a.createdAt
+    };
+  }
+
+  async function loadAll() {
+    var res = await supabase.from('appointments').select('*');
+    if (res.error) { toast('读取数据失败：' + res.error.message); rows = []; return; }
+    rows = (res.data || []).map(apiToApp);
+  }
+
+  async function insertAppt(a) {
+    var res = await supabase.from('appointments').insert([appToApi(a)]);
+    if (res.error) throw res.error;
+  }
+  async function updateStatus(id, status) {
+    var res = await supabase.from('appointments').update({ status: status }).eq('id', id);
+    if (res.error) throw res.error;
+  }
+  async function deleteAppt(id) {
+    var res = await supabase.from('appointments').delete().eq('id', id);
+    if (res.error) throw res.error;
+  }
+  async function clearAll() {
+    var res = await supabase.from('appointments').delete().neq('id', '');
+    if (res.error) throw res.error;
+  }
+
   /* ---------- tiny helpers ---------- */
   function $(id) { return document.getElementById(id); }
-  function loadData() {
-    try { return JSON.parse(localStorage.getItem(DATA_KEY)) || []; }
-    catch (e) { return []; }
-  }
-  function saveData(list) { localStorage.setItem(DATA_KEY, JSON.stringify(list)); }
   function getPin() { return localStorage.getItem(PIN_KEY) || DEFAULT_PIN; }
   function esc(s) {
     var d = document.createElement('div');
@@ -572,9 +622,7 @@
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   }
   function dayStart(ts) { var d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); }
-  function isToday(dateStr) {
-    return dateStr === fmtDate(Date.now());
-  }
+  function isToday(dateStr) { return dateStr === fmtDate(Date.now()); }
   function isPast(dateStr) {
     return dayStart(new Date(dateStr).getTime()) < dayStart(Date.now());
   }
@@ -598,13 +646,8 @@
   var loggedIn = sessionStorage.getItem(SESSION_KEY) === '1';
 
   function applyLoginState() {
-    if (loggedIn) {
-      $('loginOverlay').classList.add('hide');
-      $('shell').classList.remove('hidden');
-    } else {
-      $('loginOverlay').classList.remove('hide');
-      $('shell').classList.add('hidden');
-    }
+    $('loginOverlay').classList.toggle('hide', loggedIn);
+    $('shell').classList.toggle('hidden', !loggedIn);
   }
 
   function doLogin() {
@@ -615,6 +658,7 @@
       $('pinInput').value = '';
       $('pinErr').textContent = '';
       applyLoginState();
+      boot();
     } else {
       $('pinErr').textContent = '密码不正确，请重试';
       $('pinInput').select();
@@ -658,14 +702,13 @@
 
   /* ---------- dashboard ---------- */
   function renderDashboard() {
-    var list = loadData();
     var todayStr = fmtDate(Date.now());
 
-    var todayList = list.filter(function (a) { return a.date === todayStr && statusOf(a) !== 'cancelled'; });
-    var pending = list.filter(function (a) { return statusOf(a) === 'pending'; });
-    var done = list.filter(function (a) { return statusOf(a) === 'done'; });
-    var amAll = list.filter(function (a) { return a.session === 'am'; });
-    var pmAll = list.filter(function (a) { return a.session === 'pm'; });
+    var todayList = rows.filter(function (a) { return a.date === todayStr && statusOf(a) !== 'cancelled'; });
+    var pending = rows.filter(function (a) { return statusOf(a) === 'pending'; });
+    var done = rows.filter(function (a) { return statusOf(a) === 'done'; });
+    var amAll = rows.filter(function (a) { return a.session === 'am'; });
+    var pmAll = rows.filter(function (a) { return a.session === 'pm'; });
 
     $('statToday').innerHTML = todayList.length + '<small>单</small>';
     $('statTodayNote').textContent =
@@ -685,7 +728,7 @@
     for (var i = 0; i < 7; i++) {
       var d = new Date(Date.now() + i * 86400000);
       var ds = fmtDate(d.getTime());
-      var n = list.filter(function (a) { return a.date === ds && statusOf(a) !== 'cancelled'; }).length;
+      var n = rows.filter(function (a) { return a.date === ds && statusOf(a) !== 'cancelled'; }).length;
       counts.push({ label: (d.getMonth() + 1) + '/' + d.getDate(), n: n });
       if (n > max) max = n;
     }
@@ -723,7 +766,7 @@
 
   function filteredList() {
     var q = filter.q.trim().toLowerCase();
-    return loadData().filter(function (a) {
+    return rows.filter(function (a) {
       var st = statusOf(a);
       if (filter.status !== 'all' && st !== filter.status) return false;
       if (filter.session !== 'all' && a.session !== filter.session) return false;
@@ -812,11 +855,10 @@
   /* ---------- table actions ---------- */
   var modalCtx = null;
 
-  $('tableBody').addEventListener('click', function (e) {
+  $('tableBody').addEventListener('click', async function (e) {
     var btn = e.target.closest('button[data-act]'); if (!btn) return;
     var id = btn.dataset.id, act = btn.dataset.act;
-    var list = loadData();
-    var a = list.filter(function (x) { return x.id === id; })[0];
+    var a = rows.filter(function (x) { return x.id === id; })[0];
     if (!a) return;
 
     if (act === 'done') {
@@ -832,8 +874,9 @@
         '<br>建议先电话联系家长说明情况，客户页面将同步显示为已取消。');
       $('modalYes').textContent = '确认取消';
     } else if (act === 'reopen') {
-      list.filter(function (x) { return x.id === id; })[0].status = 'pending';
-      saveData(list); toast('已恢复为待到店'); renderTable(); renderDashboard();
+      await updateStatus(id, 'pending');
+      toast('已恢复为待到店');
+      await loadAll(); renderTable(); renderDashboard();
     } else if (act === 'delete') {
       modalCtx = { act: act, id: id };
       openModal('永久删除这条预约？',
@@ -855,7 +898,7 @@
   $('modal').addEventListener('click', function (e) { if (e.target === this) closeModal(); });
   function closeModal() { $('modal').classList.remove('show'); modalCtx = null; }
 
-  $('modalYes').addEventListener('click', function () {
+  $('modalYes').addEventListener('click', async function () {
     if (!modalCtx) return;
     if (modalCtx.act === 'cleardata') {
       if ($('modalPin').value.trim() !== getPin()) {
@@ -863,37 +906,40 @@
         $('modalPin').select();
         return;
       }
-      saveData([]);
-      closeModal();
-      toast('数据已清空');
-      renderTable(); renderDashboard(); renderSettings();
+      try {
+        await clearAll();
+        closeModal();
+        toast('数据已清空');
+        await loadAll(); renderTable(); renderDashboard(); renderSettings();
+      } catch (err) {
+        toast('清空失败：' + (err.message || '网络错误'));
+      }
       return;
     }
 
-    var list = loadData();
-    var a = list.filter(function (x) { return x.id === modalCtx.id; })[0];
-    if (!a) { closeModal(); return; }
-
-    if (modalCtx.act === 'done') {
-      a.status = 'done';
-      saveData(list); toast('已标记为已完成');
-    } else if (modalCtx.act === 'cancel') {
-      a.status = 'cancelled';
-      saveData(list); toast('预约已取消');
-    } else if (modalCtx.act === 'delete') {
-      list = list.filter(function (x) { return x.id !== modalCtx.id; });
-      saveData(list); toast('预约已删除');
+    try {
+      if (modalCtx.act === 'done') {
+        await updateStatus(modalCtx.id, 'done');
+        toast('已标记为已完成');
+      } else if (modalCtx.act === 'cancel') {
+        await updateStatus(modalCtx.id, 'cancelled');
+        toast('预约已取消');
+      } else if (modalCtx.act === 'delete') {
+        await deleteAppt(modalCtx.id);
+        toast('预约已删除');
+      }
+      closeModal();
+      await loadAll(); renderTable(); renderDashboard();
+    } catch (err) {
+      toast('操作失败：' + (err.message || '网络错误'));
     }
-    closeModal();
-    renderTable();
-    renderDashboard();
   });
 
   /* ---------- add form ---------- */
   $('addDate').value = fmtDate(Date.now());
   $('addDate').setAttribute('min', fmtDate(Date.now()));
 
-  $('addForm').addEventListener('submit', function (e) {
+  $('addForm').addEventListener('submit', async function (e) {
     e.preventDefault();
     var msg = $('addMsg');
     msg.className = 'form-msg';
@@ -908,8 +954,7 @@
       phone: $('addPhone').value.trim(),
       note: $('addNote').value.trim(),
       status: $('addStatus').value,
-      createdAt: Date.now(),
-      createdBy: 'admin'
+      createdAt: Date.now()
     };
 
     if (!data.date || !data.service || !data.childName || !data.childAge) {
@@ -923,15 +968,22 @@
       return;
     }
 
-    var list = loadData();
-    list.push(data);
-    saveData(list);
-    msg.className = 'form-msg ok';
-    msg.textContent = '已保存，客户页面将同步显示该预约';
-    this.reset();
-    $('addDate').value = fmtDate(Date.now());
-    $('addStatus').value = 'pending';
-    $('navPending').textContent = list.filter(function (a) { return statusOf(a) === 'pending'; }).length;
+    $('addSubmitBtn').disabled = true;
+    try {
+      await insertAppt(data);
+      msg.className = 'form-msg ok';
+      msg.textContent = '已保存，客户页面将同步显示该预约';
+      this.reset();
+      $('addDate').value = fmtDate(Date.now());
+      $('addStatus').value = 'pending';
+      await loadAll();
+      $('navPending').textContent = rows.filter(function (a) { return statusOf(a) === 'pending'; }).length;
+      renderDashboard();
+    } catch (err) {
+      msg.className = 'form-msg err';
+      msg.textContent = '保存失败：' + (err.message || '网络错误');
+    }
+    $('addSubmitBtn').disabled = false;
   });
 
   $('addResetBtn').addEventListener('click', function () {
@@ -943,7 +995,7 @@
 
   /* ---------- settings ---------- */
   function renderSettings() {
-    $('dataCount').textContent = loadData().length + ' 条';
+    $('dataCount').textContent = rows.length + ' 条';
   }
 
   $('pinForm').addEventListener('submit', function (e) {
@@ -966,7 +1018,7 @@
   $('clearDataBtn').addEventListener('click', function () {
     modalCtx = { act: 'cleardata' };
     $('modalTitle').textContent = '清空全部预约数据？';
-    $('modalText').innerHTML = '将删除本机存储的全部 ' + loadData().length +
+    $('modalText').innerHTML = '将删除云端存储的全部 ' + rows.length +
       ' 条预约记录，前台与后台同时受影响，此操作不可恢复。';
     $('modalPinArea').classList.remove('hidden');
     $('modalPin').value = '';
@@ -980,7 +1032,7 @@
     var list = filteredList();
     if (list.length === 0) { toast('暂无可导出的数据'); return; }
     var head = ['预约日期', '时段', '调理项目', '宝宝姓名', '宝宝年龄', '联系电话', '状态', '备注', '录入时间'];
-    var rows = [head.join(',')];
+    var rowsOut = [head.join(',')];
     list.forEach(function (a) {
       var st = statusOf(a);
       var row = [
@@ -994,12 +1046,12 @@
         (a.note || '').replace(/[\r\n,]/g, ' '),
         new Date(a.createdAt).toLocaleString('zh-CN')
       ];
-      rows.push(row.map(function (v) {
+      rowsOut.push(row.map(function (v) {
         v = String(v == null ? '' : v);
         return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
       }).join(','));
     });
-    var blob = new Blob(['﻿' + rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+    var blob = new Blob(['﻿' + rowsOut.join('\n')], { type: 'text/csv;charset=utf-8' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
@@ -1012,10 +1064,14 @@
   });
 
   /* ---------- boot ---------- */
+  async function boot() {
+    await loadAll();
+    switchView('dashboard');
+  }
+
   $('pinInput').focus();
-  switchView('dashboard');
   applyLoginState();
-  renderDashboard();
+  if (loggedIn) boot();
 })();
 </script>
 </body>
