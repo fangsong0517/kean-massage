@@ -327,7 +327,7 @@
 </section>
 
 <div id="dbBanner" class="hidden" style="background:#fdf3e2; border:1px solid #eed9b0; color:#8a5a12; padding:12px 16px; border-radius:10px; margin:0 auto 16px; max-width:760px; font-size:13.5px; line-height:1.6;">
-  ⚠️ 云端数据库连接失败，预约提交与数据查看暂不可用。请检查网络后刷新页面；若持续失败，把本页链接发给开发者排查。
+  ⚠️ 云端暂时连不上，正在自动重连…（能正常预约则忽略本提示；若持续数分钟未恢复，请检查网络后刷新）
 </div>
 
 <section id="booking">
@@ -678,9 +678,14 @@
 
   async function renderList(filter) {
     currentFilter = filter || 'all';
-    var banner = document.getElementById('dbBanner');
-    if (banner) banner.classList.toggle('hidden', !dbBroken);
     var appointments = await fetchAppointments();
+    var banner = document.getElementById('dbBanner');
+    // 请求成功后自动收起提示条；若仍失败，3 秒后自动重试刷新
+    if (banner) banner.classList.toggle('hidden', !dbBroken);
+    if (dbBroken) {
+      setTimeout(function () { renderList(currentFilter); }, 3000);
+      return [];
+    }
 
     // 隐藏已取消（后台可取消）
     appointments = appointments.filter(function(a) { return a.status !== 'cancelled'; });
