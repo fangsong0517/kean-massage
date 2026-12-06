@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>岢安小儿推拿 · 管理后台</title>
+<style>
+  :root {
+    --ink: #1f2d2a;
+    --ink-soft: #5b6b67;
+    --line: #e4e9e7;
+    --bg: #f4f7f6;
+    --card: #ffffff;
+    --brand: #2f7568;
+    --brand-dark: #22544b;
+    --brand-soft: #e7f1ee;
+    --amber: #c8821a;
+    --amber-soft: #fdf3e2;
+    --blue: #4a6fa5;
+    --blue-soft: #e9eff8;
+    --red: #c94f3c;
+    --red-soft: #fcece9;
+    --green: #2f8f6b;
+    --green-soft: #e6f5ee;
+    --shadow: 0 1px 3px rgba(31,45,42,.06), 0 8px 24px rgba(31,45,42,.05);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.55;
+  }
+  button { font-family: inherit; cursor: pointer; }
+  input, select, textarea { font-family: inherit; font-size: 14px; }
+
+  /* ---------- Layout ---------- */
+  .shell { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 220px; background: var(--ink); color: #cfdcd8;
+    display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh;
+    flex-shrink: 0;
+  }
+  .sidebar .brand {
+    padding: 22px 20px 18px; border-bottom: 1px solid rgba(255,255,255,.09);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .sidebar .brand .mark {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(135deg, var(--brand), var(--brand-dark));
+    display: grid; place-items: center; font-size: 19px;
+  }
+  .sidebar .brand b { color: #fff; font-size: 15px; display: block; }
+  .sidebar .brand span { font-size: 11px; opacity: .6; }
+  .nav { padding: 14px 10px; flex: 1; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    padding: 10px 12px; border: none; background: none; color: #cfdcd8;
+    border-radius: 8px; font-size: 14px; text-align: left; margin-bottom: 2px;
+    transition: background .15s, color .15s;
+  }
+  .nav-item:hover { background: rgba(255,255,255,.07); color: #fff; }
+  .nav-item.active { background: var(--brand); color: #fff; font-weight: 600; }
+  .nav-item .ico { width: 18px; text-align: center; }
+  .nav-item .count {
+    margin-left: auto; background: rgba(255,255,255,.16); color: #fff;
+    font-size: 11px; padding: 1px 7px; border-radius: 999px;
+  }
+  .nav-item.active .count { background: rgba(255,255,255,.25); }
+  .sidebar .foot {
+    padding: 14px 20px; border-top: 1px solid rgba(255,255,255,.09);
+    font-size: 11px; opacity: .55;
+  }
+  .main { flex: 1; min-width: 0; }
+  .topbar {
+    background: var(--card); border-bottom: 1px solid var(--line);
+    padding: 14px 26px; display: flex; align-items: center; gap: 14px;
+    position: sticky; top: 0; z-index: 20;
+  }
+  .topbar h1 { font-size: 18px; font-weight: 700; }
+  .topbar .sub { color: var(--ink-soft); font-size: 13px; }
+  .topbar .spacer { flex: 1; }
+  .content { padding: 24px 26px 60px; max-width: 1240px; }
+
+  @media (max-width: 860px) {
+    .shell { flex-direction: column; }
+    .sidebar { width: 100%; height: auto; position: static; flex-direction: row; align-items: center; }
+    .sidebar .brand { border-bottom: none; padding: 12px 16px; }
+    .sidebar .brand span { display: none; }
+    .nav { display: flex; padding: 0 8px; overflow-x: auto; }
+    .nav-item { white-space: nowrap; margin-bottom: 0; margin-right: 2px; }
+    .nav-item .count { display: none; }
+    .sidebar .foot { display: none; }
+    .content { padding: 18px 14px 50px; }
+  }
+
+  /* ---------- Components ---------- */
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; box-shadow: var(--shadow);
+  }
+  .card-head {
+    padding: 16px 18px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .card-head h2 { font-size: 15px; font-weight: 700; }
+  .card-head .sub { font-size: 12px; color: var(--ink-soft); }
+  .card-body { padding: 18px; }
+
+  .btn {
+    padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--card); color: var(--ink); font-size: 13px; font-weight: 600;
+    transition: all .15s;
+  }
+  .btn:hover { border-color: #c3cfca; background: #fafcfb; }
+  .btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .btn-primary:hover { background: var(--brand-dark); border-color: var(--brand-dark); }
+  .btn-danger { background: none; border-color: #f0cdc7; color: var(--red); }
+  .btn-danger:hover { background: var(--red-soft); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* ---------- Login ---------- */
+  .login-overlay {
+    position: fixed; inset: 0; background: var(--ink); z-index: 300;
+    display: grid; place-items: center; padding: 20px;
+  }
+  .login-overlay.hide { display: none; }
+  .login-box {
+    background: var(--card); border-radius: 16px; padding: 34px 30px;
+    width: 100%; max-width: 360px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.3);
+  }
+  .login-box .mark {
+    width: 52px; height: 52px; border-radius: 14px; margin: 0 auto 16px;
+    background: linear-gradient(135deg, var(--brand), var(--brand-dark));
+    display: grid; place-items: center; font-size: 28px;
+  }
+  .login-box h2 { font-size: 19px; margin-bottom: 4px; }
+  .login-box p { font-size: 13px; color: var(--ink-soft); margin-bottom: 22px; }
+  .login-box input {
+    width: 100%; padding: 12px 14px; border: 1.5px solid var(--line);
+    border-radius: 10px; text-align: center; font-size: 18px; letter-spacing: 6px;
+    margin-bottom: 12px;
+  }
+  .login-box input:focus { outline: none; border-color: var(--brand); }
+  .login-box .err { color: var(--red); font-size: 12px; height: 16px; margin-bottom: 8px; }
+  .login-box .btn { width: 100%; padding: 12px; font-size: 15px; }
+  .login-box .hint { margin-top: 16px; font-size: 12px; color: var(--ink-soft); }
+  .login-box .hint code { background: var(--bg); padding: 1px 6px; border-radius: 4px; }
+
+  /* ---------- Stats ---------- */
+  .stat-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px; margin-bottom: 20px;
+  }
+  .stat {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px 18px; box-shadow: var(--shadow);
+  }
+  .stat .label { font-size: 12px; color: var(--ink-soft); margin-bottom: 6px; }
+  .stat .num { font-size: 28px; font-weight: 700; line-height: 1.1; }
+  .stat .num small { font-size: 13px; font-weight: 600; color: var(--ink-soft); margin-left: 2px; }
+  .stat .foot-note { font-size: 11px; color: var(--ink-soft); margin-top: 6px; }
+  .stat.am .num { color: var(--amber); }
+  .stat.pm .num { color: var(--blue); }
+  .stat.today .num { color: var(--brand); }
+
+  /* ---------- Two-col layout ---------- */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 1000px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  /* ---------- Bar chart ---------- */
+  .bars { display: flex; align-items: flex-end; gap: 8px; height: 150px; padding-top: 10px; }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+  .bar-col .bar {
+    width: 100%; max-width: 34px; border-radius: 6px 6px 0 0;
+    background: linear-gradient(180deg, var(--brand), var(--brand-dark));
+    transition: height .4s ease; min-height: 3px; position: relative;
+  }
+  .bar-col .bar span {
+    position: absolute; top: -20px; left: 50%; transform: translateX(-50%);
+    font-size: 11px; font-weight: 700; color: var(--ink);
+  }
+  .bar-col .lbl { font-size: 11px; color: var(--ink-soft); white-space: nowrap; }
+  .bar-empty { color: var(--ink-soft); font-size: 13px; text-align: center; padding: 40px 0; }
+
+  /* ---------- Table ---------- */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 760px; }
+  thead th {
+    text-align: left; font-size: 12px; color: var(--ink-soft); font-weight: 600;
+    padding: 11px 14px; border-bottom: 1.5px solid var(--line); background: #fafcfb;
+    white-space: nowrap;
+  }
+  tbody td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: #fafcfb; }
+  tbody tr.cancelled-row { opacity: .55; }
+  .date-cell { white-space: nowrap; }
+  .date-cell .d { font-weight: 700; font-size: 14px; }
+  .date-cell .w { font-size: 11px; color: var(--ink-soft); }
+  .date-cell.today-cell { background: var(--brand-soft); border-radius: 8px; padding: 6px 10px; display: inline-block; }
+
+  .tag {
+    display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 9px;
+    border-radius: 999px; white-space: nowrap;
+  }
+  .tag.am { background: var(--amber-soft); color: var(--amber); }
+  .tag.pm { background: var(--blue-soft); color: var(--blue); }
+  .tag.s-pending { background: var(--amber-soft); color: var(--amber); }
+  .tag.s-done { background: var(--green-soft); color: var(--green); }
+  .tag.s-cancelled { background: var(--red-soft); color: var(--red); }
+
+  .row-actions { display: flex; gap: 6px; white-space: nowrap; }
+  .note-cell { max-width: 200px; color: var(--ink-soft); font-size: 12px; }
+  .note-cell.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* ---------- Filters ---------- */
+  .filters {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 18px;
+    border-bottom: 1px solid var(--line); background: #fafcfb;
+  }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
+  .seg button {
+    border: none; background: none; padding: 7px 13px; font-size: 12.5px; color: var(--ink-soft);
+    border-right: 1px solid var(--line);
+  }
+  .seg button:last-child { border-right: none; }
+  .seg button.on { background: var(--brand); color: #fff; font-weight: 600; }
+  .seg button:not(.on):hover { background: #f2f6f5; }
+  .filters input[type="text"], .filters input[type="date"] {
+    padding: 7px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--card);
+  }
+  .filters input:focus { outline: none; border-color: var(--brand); }
+  .filters .grow { flex: 1; min-width: 150px; max-width: 240px; }
+
+  .empty-row td { text-align: center; padding: 46px 20px; color: var(--ink-soft); }
+  .empty-row .big { font-size: 32px; margin-bottom: 8px; }
+
+  /* ---------- Forms ---------- */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-grid .full { grid-column: 1 / -1; }
+  @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+  .field label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 5px; }
+  .field label .req { color: var(--red); }
+  .field input, .field select, .field textarea {
+    width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card);
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(47,117,104,.12);
+  }
+  .field textarea { resize: vertical; min-height: 66px; }
+  .form-actions { display: flex; gap: 10px; margin-top: 18px; }
+  .form-msg { font-size: 12.5px; margin-top: 10px; height: 16px; }
+  .form-msg.ok { color: var(--green); }
+  .form-msg.err { color: var(--red); }
+
+  .kv { display: grid; grid-template-columns: 100px 1fr; gap: 8px 14px; font-size: 13px; }
+  .kv dt { color: var(--ink-soft); }
+  .kv dd { word-break: break-all; }
+  .kv dd.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+
+  /* ---------- Toast & modal ---------- */
+  .toast {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: var(--ink); color: #fff; padding: 11px 20px; border-radius: 9px;
+    font-size: 13px; opacity: 0; transition: all .28s; z-index: 400; pointer-events: none;
+    box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(31,45,42,.5); z-index: 350;
+    display: none; place-items: center; padding: 20px;
+  }
+  .modal-overlay.show { display: grid; }
+  .modal {
+    background: var(--card); border-radius: 14px; padding: 24px; width: 100%; max-width: 400px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.3);
+  }
+  .modal h3 { font-size: 16px; margin-bottom: 6px; }
+  .modal p { font-size: 13px; color: var(--ink-soft); margin-bottom: 20px; line-height: 1.6; }
+  .modal .actions { display: flex; justify-content: flex-end; gap: 10px; }
+  .modal input {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
+    margin-bottom: 18px; letter-spacing: 4px; text-align: center; font-size: 16px;
+  }
+  .modal input:focus { outline: none; border-color: var(--brand); }
+
+  .hidden { display: none !important; }
+  .muted { color: var(--ink-soft); }
+  .nowrap { white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<!-- Login -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-box">
+    <div class="mark">🤲</div>
+    <h2>岢安小儿推拿</h2>
+    <p>管理后台 · 请输入管理密码</p>
+    <input type="password" id="pinInput" placeholder="••••" maxlength="12" autocomplete="off">
+    <div class="err" id="pinErr"></div>
+    <button class="btn btn-primary" id="loginBtn">进入后台</button>
+    <div class="hint">初始密码 <code>123456</code>，登录后可在「设置」中修改</div>
+  </div>
+</div>
+
+<div class="shell hidden" id="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="mark">🤲</span>
+      <div><b>岢安小儿推拿</b><span>管理后台</span></div>
+    </div>
+    <nav class="nav">
+      <button class="nav-item active" data-view="dashboard"><span class="ico">📊</span>数据概览</button>
+      <button class="nav-item" data-view="appointments"><span class="ico">📋</span>预约管理<span class="count" id="navPending">0</span></button>
+      <button class="nav-item" data-view="add"><span class="ico">➕</span>手工录入</button>
+      <button class="nav-item" data-view="settings"><span class="ico">⚙️</span>设置</button>
+    </nav>
+    <div class="foot">© 岢安小儿推拿 · 后台 v1.0</div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <h1 id="viewTitle">数据概览</h1>
+      <span class="sub" id="viewSub"></span>
+      <span class="spacer"></span>
+      <button class="btn btn-sm" id="exportBtn">⬇ 导出 CSV</button>
+      <button class="btn btn-sm" id="logoutBtn">退出登录</button>
+    </div>
+
+    <div class="content">
+
+      <!-- Dashboard -->
+      <section id="view-dashboard">
+        <div class="stat-grid">
+          <div class="stat today">
+            <div class="label">今日预约</div>
+            <div class="num" id="statToday">0<small>单</small></div>
+            <div class="foot-note" id="statTodayNote">—</div>
+          </div>
+          <div class="stat">
+            <div class="label">待到店</div>
+            <div class="num" id="statPending">0<small>单</small></div>
+            <div class="foot-note">尚未到店体验的预约</div>
+          </div>
+          <div class="stat">
+            <div class="label">已完成</div>
+            <div class="num" id="statDone">0<small>单</small></div>
+            <div class="foot-note">历史完成推拿</div>
+          </div>
+          <div class="stat am">
+            <div class="label">上午时段</div>
+            <div class="num" id="statAM">0<small>单</small></div>
+            <div class="foot-note">08:30 – 11:30</div>
+          </div>
+          <div class="stat pm">
+            <div class="label">下午时段</div>
+            <div class="num" id="statPM">0<small>单</small></div>
+            <div class="foot-note">14:00 – 17:00</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <h2>未来 7 天预约分布</h2>
+              <span class="sub">含待到店与已完成</span>
+            </div>
+            <div class="card-body">
+              <div class="bars" id="weekBars"></div>
+              <div class="muted" style="font-size:11.5px; margin-top:12px; border-top:1px solid var(--line); padding-top:10px;">
+                提示：建议上午时段控制在 3 单以内，保证推拿手法质量。
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>今日到店</h2>
+              <span class="sub" id="todayDateLabel"></span>
+            </div>
+            <div class="card-body" id="todayList" style="padding:0;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Appointments -->
+      <section id="view-appointments" class="hidden">
+        <div class="card">
+          <div class="filters">
+            <div class="seg" id="statusSeg">
+              <button data-status="all" class="on">全部</button>
+              <button data-status="pending">待到店</button>
+              <button data-status="done">已完成</button>
+              <button data-status="cancelled">已取消</button>
+            </div>
+            <div class="seg" id="sessionSeg">
+              <button data-session="all" class="on">全部时段</button>
+              <button data-session="am">上午</button>
+              <button data-session="pm">下午</button>
+            </div>
+            <input type="date" id="filterFrom" title="开始日期">
+            <input type="date" id="filterTo" title="结束日期">
+            <input type="text" id="searchInput" class="grow" placeholder="搜索宝宝姓名 / 电话 / 项目">
+            <button class="btn btn-sm" id="clearFilterBtn">重置</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>预约日期</th><th>时段</th><th>调理项目</th><th>宝宝</th>
+                  <th>联系电话</th><th>状态</th><th>备注</th><th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="tableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Add -->
+      <section id="view-add" class="hidden">
+        <div class="card" style="max-width:760px;">
+          <div class="card-head">
+            <h2>手工录入预约</h2>
+            <span class="sub">电话或到店客户，由店员代为录入</span>
+          </div>
+          <div class="card-body">
+            <form id="addForm">
+              <div class="form-grid">
+                <div class="field">
+                  <label>预约日期 <span class="req">*</span></label>
+                  <input type="date" id="addDate" required>
+                </div>
+                <div class="field">
+                  <label>预约时段 <span class="req">*</span></label>
+                  <select id="addSession">
+                    <option value="am">上午 08:30 – 11:30</option>
+                    <option value="pm">下午 14:00 – 17:00</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>调理项目 <span class="req">*</span></label>
+                  <select id="addService" required>
+                    <option value="">请选择</option>
+                    <option>感冒发热推拿</option>
+                    <option>积食厌食推拿</option>
+                    <option>夜啼夜醒推拿</option>
+                    <option>咳嗽喘促推拿</option>
+                    <option>体质调理推拿</option>
+                    <option>助长益智推拿</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>宝宝姓名 <span class="req">*</span></label>
+                  <input type="text" id="addChildName" required placeholder="如：朵朵">
+                </div>
+                <div class="field">
+                  <label>宝宝年龄 <span class="req">*</span></label>
+                  <input type="text" id="addChildAge" required placeholder="如：3岁">
+                </div>
+                <div class="field">
+                  <label>联系电话 <span class="req">*</span></label>
+                  <input type="tel" id="addPhone" maxlength="11" required placeholder="11位手机号">
+                </div>
+                <div class="field">
+                  <label>状态</label>
+                  <select id="addStatus">
+                    <option value="pending">待到店</option>
+                    <option value="done">已完成</option>
+                  </select>
+                </div>
+                <div class="field full">
+                  <label>备注</label>
+                  <textarea id="addNote" placeholder="症状、过敏史、推拿注意事项等"></textarea>
+                </div>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">保存预约</button>
+                <button type="button" class="btn" id="addResetBtn">清空</button>
+              </div>
+              <div class="form-msg" id="addMsg"></div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Settings -->
+      <section id="view-settings" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><h2>账户安全</h2></div>
+            <div class="card-body">
+              <form id="pinForm">
+                <div class="field" style="margin-bottom:14px;">
+                  <label>当前密码</label>
+                  <input type="password" id="oldPin" maxlength="12" autocomplete="off">
+                </div>
+                <div class="field" style="margin-bottom:14px;">
+                  <label>新密码（4–12 位）</label>
+                  <input type="password" id="newPin" maxlength="12" autocomplete="off">
+                </div>
+                <button type="submit" class="btn btn-primary">修改密码</button>
+                <div class="form-msg" id="pinMsg"></div>
+              </form>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>数据管理</h2><span class="sub">谨慎操作</span></div>
+            <div class="card-body">
+              <div class="kv" style="margin-bottom:18px;">
+                <dt>预约总数</dt><dd id="dataCount">0 条</dd>
+                <dt>数据存储</dt><dd>本机浏览器 localStorage</dd>
+                <dt>前台页面</dt><dd><a href="index.html" target="_blank" style="color:var(--brand);">index.html</a></dd>
+              </div>
+              <button class="btn btn-danger" id="clearDataBtn">清空全部预约数据</button>
+              <div class="muted" style="font-size:12px; margin-top:10px;">
+                清空后前台「我的预约」与后台数据将同时丢失，不可恢复。
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3 id="modalTitle">确认操作</h3>
+    <p id="modalText"></p>
+    <div id="modalPinArea" class="hidden">
+      <input type="password" id="modalPin" maxlength="12" placeholder="输入管理密码以确认">
+    </div>
+    <div class="actions">
+      <button class="btn" id="modalNo">取消</button>
+      <button class="btn btn-primary" id="modalYes">确认</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var DATA_KEY = 'kean_appointments';
+  var PIN_KEY = 'kean_admin_pin';
+  var SESSION_KEY = 'kean_session';
+  var DEFAULT_PIN = '123456';
+
+  /* ---------- tiny helpers ---------- */
+  function $(id) { return document.getElementById(id); }
+  function loadData() {
+    try { return JSON.parse(localStorage.getItem(DATA_KEY)) || []; }
+    catch (e) { return []; }
+  }
+  function saveData(list) { localStorage.setItem(DATA_KEY, JSON.stringify(list)); }
+  function getPin() { return localStorage.getItem(PIN_KEY) || DEFAULT_PIN; }
+  function esc(s) {
+    var d = document.createElement('div');
+    d.textContent = s == null ? '' : String(s);
+    return d.innerHTML;
+  }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function fmtDate(ts) {
+    var d = new Date(ts);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function dayStart(ts) { var d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function isToday(dateStr) {
+    return dateStr === fmtDate(Date.now());
+  }
+  function isPast(dateStr) {
+    return dayStart(new Date(dateStr).getTime()) < dayStart(Date.now());
+  }
+  function statusOf(a) {
+    if (a.status === 'cancelled') return 'cancelled';
+    if (a.status === 'done') return 'done';
+    return isPast(a.date) ? 'done' : 'pending';
+  }
+  function statusLabel(s) {
+    return { pending: '待到店', done: '已完成', cancelled: '已取消' }[s];
+  }
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { t.classList.remove('show'); }, 2200);
+  }
+
+  /* ---------- login ---------- */
+  var loggedIn = sessionStorage.getItem(SESSION_KEY) === '1';
+
+  function applyLoginState() {
+    if (loggedIn) {
+      $('loginOverlay').classList.add('hide');
+      $('shell').classList.remove('hidden');
+    } else {
+      $('loginOverlay').classList.remove('hide');
+      $('shell').classList.add('hidden');
+    }
+  }
+
+  function doLogin() {
+    var val = $('pinInput').value.trim();
+    if (val === getPin()) {
+      loggedIn = true;
+      sessionStorage.setItem(SESSION_KEY, '1');
+      $('pinInput').value = '';
+      $('pinErr').textContent = '';
+      applyLoginState();
+    } else {
+      $('pinErr').textContent = '密码不正确，请重试';
+      $('pinInput').select();
+    }
+  }
+
+  $('loginBtn').addEventListener('click', doLogin);
+  $('pinInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+  $('logoutBtn').addEventListener('click', function () {
+    sessionStorage.removeItem(SESSION_KEY);
+    loggedIn = false;
+    applyLoginState();
+  });
+
+  /* ---------- view switching ---------- */
+  var TITLES = {
+    dashboard: ['数据概览', '预约数据一览'],
+    appointments: ['预约管理', '查看 / 更新 / 取消预约'],
+    add: ['手工录入', '为电话或到店客户建立预约'],
+    settings: ['设置', '账户与数据管理']
+  };
+  var currentView = 'dashboard';
+
+  function switchView(name) {
+    currentView = name;
+    ['dashboard', 'appointments', 'add', 'settings'].forEach(function (v) {
+      $('view-' + v).classList.toggle('hidden', v !== name);
+    });
+    document.querySelectorAll('.nav-item').forEach(function (n) {
+      n.classList.toggle('active', n.dataset.view === name);
+    });
+    $('viewTitle').textContent = TITLES[name][0];
+    $('viewSub').textContent = TITLES[name][1];
+    if (name === 'dashboard') renderDashboard();
+    if (name === 'appointments') renderTable();
+    if (name === 'settings') renderSettings();
+  }
+  document.querySelectorAll('.nav-item').forEach(function (n) {
+    n.addEventListener('click', function () { switchView(n.dataset.view); });
+  });
+
+  /* ---------- dashboard ---------- */
+  function renderDashboard() {
+    var list = loadData();
+    var todayStr = fmtDate(Date.now());
+
+    var todayList = list.filter(function (a) { return a.date === todayStr && statusOf(a) !== 'cancelled'; });
+    var pending = list.filter(function (a) { return statusOf(a) === 'pending'; });
+    var done = list.filter(function (a) { return statusOf(a) === 'done'; });
+    var amAll = list.filter(function (a) { return a.session === 'am'; });
+    var pmAll = list.filter(function (a) { return a.session === 'pm'; });
+
+    $('statToday').innerHTML = todayList.length + '<small>单</small>';
+    $('statTodayNote').textContent =
+      '上午 ' + todayList.filter(function (a) { return a.session === 'am'; }).length +
+      ' · 下午 ' + todayList.filter(function (a) { return a.session === 'pm'; }).length;
+    $('statPending').innerHTML = pending.length + '<small>单</small>';
+    $('statDone').innerHTML = done.length + '<small>单</small>';
+    $('statAM').innerHTML = amAll.length + '<small>单</small>';
+    $('statPM').innerHTML = pmAll.length + '<small>单</small>';
+    $('navPending').textContent = pending.length;
+    $('todayDateLabel').textContent = todayStr + ' · 周' + '日一二三四五六'.charAt(new Date().getDay());
+
+    // week bars
+    var bars = $('weekBars');
+    var counts = [];
+    var max = 1;
+    for (var i = 0; i < 7; i++) {
+      var d = new Date(Date.now() + i * 86400000);
+      var ds = fmtDate(d.getTime());
+      var n = list.filter(function (a) { return a.date === ds && statusOf(a) !== 'cancelled'; }).length;
+      counts.push({ label: (d.getMonth() + 1) + '/' + d.getDate(), n: n });
+      if (n > max) max = n;
+    }
+    bars.innerHTML = counts.map(function (c) {
+      var h = Math.round((c.n / max) * 100);
+      return '<div class="bar-col">' +
+        '<div class="bar" style="height:' + Math.max(h, 2) + '%">' +
+        (c.n ? '<span>' + c.n + '</span>' : '') +
+        '</div><div class="lbl">' + c.label + '</div></div>';
+    }).join('');
+
+    // today list
+    var tl = $('todayList');
+    if (todayList.length === 0) {
+      tl.innerHTML = '<div class="muted" style="padding:40px 20px;text-align:center;">今日暂无预约</div>';
+    } else {
+      todayList.sort(function (a, b) { return (a.session === 'am' ? 0 : 1) - (b.session === 'am' ? 0 : 1); });
+      tl.innerHTML = todayList.map(function (a) {
+        var st = statusOf(a);
+        return '<div style="display:flex;align-items:center;gap:12px;padding:11px 18px;border-bottom:1px solid var(--line);">' +
+          '<span class="tag ' + a.session + '">' + (a.session === 'am' ? '上午' : '下午') + '</span>' +
+          '<div style="flex:1;min-width:0;"><div style="font-weight:600;font-size:13.5px;">' + esc(a.childName) +
+          ' · ' + esc(a.childAge) + '</div>' +
+          '<div class="muted" style="font-size:12px;">' + esc(a.service) + '</div></div>' +
+          '<span class="tag s-' + st + '">' + statusLabel(st) + '</span>' +
+          '</div>';
+      }).join('');
+      var last = tl.querySelector('div:last-child');
+      if (last) last.style.borderBottom = 'none';
+    }
+  }
+
+  /* ---------- appointments table ---------- */
+  var filter = { status: 'all', session: 'all', from: '', to: '', q: '' };
+
+  function filteredList() {
+    var q = filter.q.trim().toLowerCase();
+    return loadData().filter(function (a) {
+      var st = statusOf(a);
+      if (filter.status !== 'all' && st !== filter.status) return false;
+      if (filter.session !== 'all' && a.session !== filter.session) return false;
+      if (filter.from && a.date < filter.from) return false;
+      if (filter.to && a.date > filter.to) return false;
+      if (q) {
+        var hay = (a.childName + ' ' + a.phone + ' ' + a.service + ' ' + (a.note || '')).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    }).sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return (a.session === 'am' ? 0 : 1) - (b.session === 'am' ? 0 : 1);
+    });
+  }
+
+  function renderTable() {
+    var list = filteredList();
+    var body = $('tableBody');
+
+    if (list.length === 0) {
+      body.innerHTML = '<tr class="empty-row"><td colspan="8">' +
+        '<div class="big">🗂</div>没有符合条件的预约<br>' +
+        '<span style="font-size:12px;">试试重置筛选条件，或到「手工录入」新增</span></td></tr>';
+      return;
+    }
+
+    body.innerHTML = list.map(function (a) {
+      var st = statusOf(a);
+      var d = new Date(a.date + 'T00:00:00');
+      var todayCls = isToday(a.date) ? ' today-cell' : '';
+      var acts = [];
+      if (st === 'pending') {
+        acts.push('<button class="btn btn-sm btn-primary" data-act="done" data-id="' + a.id + '">标记完成</button>');
+        acts.push('<button class="btn btn-sm btn-danger" data-act="cancel" data-id="' + a.id + '">取消</button>');
+      } else if (st === 'done') {
+        acts.push('<button class="btn btn-sm" data-act="reopen" data-id="' + a.id + '">恢复待到店</button>');
+        acts.push('<button class="btn btn-sm btn-danger" data-act="delete" data-id="' + a.id + '">删除</button>');
+      } else {
+        acts.push('<button class="btn btn-sm" data-act="reopen" data-id="' + a.id + '">恢复</button>');
+        acts.push('<button class="btn btn-sm btn-danger" data-act="delete" data-id="' + a.id + '">删除</button>');
+      }
+
+      return '<tr class="' + (st === 'cancelled' ? 'cancelled-row' : '') + '">' +
+        '<td class="date-cell"><span class="d' + todayCls + '">' +
+        (d.getMonth() + 1) + '/' + d.getDate() + '</span><br><span class="w">周' +
+        '日一二三四五六'.charAt(d.getDay()) + (isToday(a.date) ? ' · 今天' : '') + '</span></td>' +
+        '<td><span class="tag ' + a.session + '">' + (a.session === 'am' ? '上午' : '下午') + '</span></td>' +
+        '<td>' + esc(a.service) + '</td>' +
+        '<td nowrap><b>' + esc(a.childName) + '</b><br><span class="muted" style="font-size:12px;">' + esc(a.childAge) + '</span></td>' +
+        '<td class="mono">' + esc(a.phone) + '</td>' +
+        '<td><span class="tag s-' + st + '">' + statusLabel(st) + '</span></td>' +
+        '<td class="note-cell clamp">' + (a.note ? esc(a.note) : '<span class="muted">—</span>') + '</td>' +
+        '<td><div class="row-actions">' + acts.join('') + '</div></td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  $('statusSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    $('statusSeg').querySelectorAll('button').forEach(function (x) { x.classList.remove('on'); });
+    b.classList.add('on');
+    filter.status = b.dataset.status;
+    renderTable();
+  });
+  $('sessionSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    $('sessionSeg').querySelectorAll('button').forEach(function (x) { x.classList.remove('on'); });
+    b.classList.add('on');
+    filter.session = b.dataset.session;
+    renderTable();
+  });
+  $('searchInput').addEventListener('input', function () { filter.q = this.value; renderTable(); });
+  $('filterFrom').addEventListener('change', function () { filter.from = this.value; renderTable(); });
+  $('filterTo').addEventListener('change', function () { filter.to = this.value; renderTable(); });
+  $('clearFilterBtn').addEventListener('click', function () {
+    filter = { status: 'all', session: 'all', from: '', to: '', q: '' };
+    $('statusSeg').querySelectorAll('button').forEach(function (x, i) { x.classList.toggle('on', i === 0); });
+    $('sessionSeg').querySelectorAll('button').forEach(function (x, i) { x.classList.toggle('on', i === 0); });
+    $('searchInput').value = '';
+    $('filterFrom').value = '';
+    $('filterTo').value = '';
+    renderTable();
+  });
+
+  /* ---------- table actions ---------- */
+  var modalCtx = null;
+
+  $('tableBody').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-act]'); if (!btn) return;
+    var id = btn.dataset.id, act = btn.dataset.act;
+    var list = loadData();
+    var a = list.filter(function (x) { return x.id === id; })[0];
+    if (!a) return;
+
+    if (act === 'done') {
+      modalCtx = { act: act, id: id };
+      openModal('标记为已完成？',
+        '宝宝 ' + a.childName + ' · ' + a.date + ' ' + (a.session === 'am' ? '上午' : '下午') +
+        '<br>标记后将计入「已完成」统计。');
+      $('modalYes').textContent = '确认完成';
+    } else if (act === 'cancel') {
+      modalCtx = { act: act, id: id };
+      openModal('取消这条预约？',
+        a.date + ' ' + (a.session === 'am' ? '上午' : '下午') + ' · ' + a.childName +
+        '<br>建议先电话联系家长说明情况，客户页面将同步显示为已取消。');
+      $('modalYes').textContent = '确认取消';
+    } else if (act === 'reopen') {
+      list.filter(function (x) { return x.id === id; })[0].status = 'pending';
+      saveData(list); toast('已恢复为待到店'); renderTable(); renderDashboard();
+    } else if (act === 'delete') {
+      modalCtx = { act: act, id: id };
+      openModal('永久删除这条预约？',
+        a.date + ' ' + (a.session === 'am' ? '上午' : '下午') + ' · ' + a.childName +
+        '<br>删除后不可恢复。');
+      $('modalYes').textContent = '确认删除';
+      $('modalYes').classList.add('btn-danger');
+    }
+  });
+
+  function openModal(title, text) {
+    $('modalTitle').textContent = title;
+    $('modalText').innerHTML = text;
+    $('modalPinArea').classList.add('hidden');
+    $('modalYes').classList.remove('btn-danger');
+    $('modal').classList.add('show');
+  }
+  $('modalNo').addEventListener('click', function () { closeModal(); });
+  $('modal').addEventListener('click', function (e) { if (e.target === this) closeModal(); });
+  function closeModal() { $('modal').classList.remove('show'); modalCtx = null; }
+
+  $('modalYes').addEventListener('click', function () {
+    if (!modalCtx) return;
+    if (modalCtx.act === 'cleardata') {
+      if ($('modalPin').value.trim() !== getPin()) {
+        toast('密码不正确，未执行清空');
+        $('modalPin').select();
+        return;
+      }
+      saveData([]);
+      closeModal();
+      toast('数据已清空');
+      renderTable(); renderDashboard(); renderSettings();
+      return;
+    }
+
+    var list = loadData();
+    var a = list.filter(function (x) { return x.id === modalCtx.id; })[0];
+    if (!a) { closeModal(); return; }
+
+    if (modalCtx.act === 'done') {
+      a.status = 'done';
+      saveData(list); toast('已标记为已完成');
+    } else if (modalCtx.act === 'cancel') {
+      a.status = 'cancelled';
+      saveData(list); toast('预约已取消');
+    } else if (modalCtx.act === 'delete') {
+      list = list.filter(function (x) { return x.id !== modalCtx.id; });
+      saveData(list); toast('预约已删除');
+    }
+    closeModal();
+    renderTable();
+    renderDashboard();
+  });
+
+  /* ---------- add form ---------- */
+  $('addDate').value = fmtDate(Date.now());
+  $('addDate').setAttribute('min', fmtDate(Date.now()));
+
+  $('addForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var msg = $('addMsg');
+    msg.className = 'form-msg';
+
+    var data = {
+      id: 'ap_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+      date: $('addDate').value,
+      session: $('addSession').value,
+      service: $('addService').value,
+      childName: $('addChildName').value.trim(),
+      childAge: $('addChildAge').value.trim(),
+      phone: $('addPhone').value.trim(),
+      note: $('addNote').value.trim(),
+      status: $('addStatus').value,
+      createdAt: Date.now(),
+      createdBy: 'admin'
+    };
+
+    if (!data.date || !data.service || !data.childName || !data.childAge) {
+      msg.className = 'form-msg err';
+      msg.textContent = '请完整填写带 * 的字段';
+      return;
+    }
+    if (!/^1[3-9]\d{9}$/.test(data.phone)) {
+      msg.className = 'form-msg err';
+      msg.textContent = '手机号格式不正确，需为 11 位手机号';
+      return;
+    }
+
+    var list = loadData();
+    list.push(data);
+    saveData(list);
+    msg.className = 'form-msg ok';
+    msg.textContent = '已保存，客户页面将同步显示该预约';
+    this.reset();
+    $('addDate').value = fmtDate(Date.now());
+    $('addStatus').value = 'pending';
+    $('navPending').textContent = list.filter(function (a) { return statusOf(a) === 'pending'; }).length;
+  });
+
+  $('addResetBtn').addEventListener('click', function () {
+    $('addForm').reset();
+    $('addDate').value = fmtDate(Date.now());
+    $('addStatus').value = 'pending';
+    $('addMsg').textContent = '';
+  });
+
+  /* ---------- settings ---------- */
+  function renderSettings() {
+    $('dataCount').textContent = loadData().length + ' 条';
+  }
+
+  $('pinForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var msg = $('pinMsg');
+    var oldPin = $('oldPin').value, newPin = $('newPin').value;
+    if (oldPin !== getPin()) {
+      msg.className = 'form-msg err'; msg.textContent = '当前密码不正确'; return;
+    }
+    if (newPin.length < 4 || newPin.length > 12) {
+      msg.className = 'form-msg err'; msg.textContent = '新密码需为 4–12 位'; return;
+    }
+    localStorage.setItem(PIN_KEY, newPin);
+    msg.className = 'form-msg ok';
+    msg.textContent = '密码已更新';
+    $('oldPin').value = ''; $('newPin').value = '';
+  });
+
+  /* ---------- clear data ---------- */
+  $('clearDataBtn').addEventListener('click', function () {
+    modalCtx = { act: 'cleardata' };
+    $('modalTitle').textContent = '清空全部预约数据？';
+    $('modalText').innerHTML = '将删除本机存储的全部 ' + loadData().length +
+      ' 条预约记录，前台与后台同时受影响，此操作不可恢复。';
+    $('modalPinArea').classList.remove('hidden');
+    $('modalPin').value = '';
+    $('modalYes').textContent = '我已了解，清空';
+    $('modal').classList.add('show');
+    setTimeout(function () { $('modalPin').focus(); }, 60);
+  });
+
+  /* ---------- CSV export ---------- */
+  $('exportBtn').addEventListener('click', function () {
+    var list = filteredList();
+    if (list.length === 0) { toast('暂无可导出的数据'); return; }
+    var head = ['预约日期', '时段', '调理项目', '宝宝姓名', '宝宝年龄', '联系电话', '状态', '备注', '录入时间'];
+    var rows = [head.join(',')];
+    list.forEach(function (a) {
+      var st = statusOf(a);
+      var row = [
+        a.date,
+        a.session === 'am' ? '上午' : '下午',
+        a.service,
+        a.childName,
+        a.childAge,
+        a.phone,
+        statusLabel(st),
+        (a.note || '').replace(/[\r\n,]/g, ' '),
+        new Date(a.createdAt).toLocaleString('zh-CN')
+      ];
+      rows.push(row.map(function (v) {
+        v = String(v == null ? '' : v);
+        return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+      }).join(','));
+    });
+    var blob = new Blob(['﻿' + rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = '岢安小儿推拿-预约-' + fmtDate(Date.now()) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast('已导出 ' + list.length + ' 条预约');
+  });
+
+  /* ---------- boot ---------- */
+  $('pinInput').focus();
+  switchView('dashboard');
+  applyLoginState();
+  renderDashboard();
+})();
+</script>
+</body>
+</html>

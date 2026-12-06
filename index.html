@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>岢安小儿推拿 — 在线预约</title>
+<style>
+  :root {
+    --primary: #4a9b8e;
+    --primary-dark: #2f7568;
+    --accent: #f4a261;
+    --bg: #fdfaf3;
+    --card: #ffffff;
+    --text: #2c3e3a;
+    --muted: #6b7d78;
+    --border: #e6e0d3;
+    --danger: #e76f51;
+    --shadow: 0 8px 24px rgba(74, 155, 142, 0.10);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .container { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+
+  /* Header */
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 50;
+    box-shadow: 0 1px 0 rgba(0,0,0,0.02);
+  }
+  .nav {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 64px;
+  }
+  .logo {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 20px; font-weight: 700; color: var(--primary-dark);
+  }
+  .logo .mark {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    display: grid; place-items: center;
+    color: #fff; font-size: 22px;
+  }
+  .nav-links { display: flex; gap: 22px; }
+  .nav-links a {
+    color: var(--text); text-decoration: none; font-size: 15px;
+    transition: color .2s;
+  }
+  .nav-links a:hover { color: var(--primary); }
+  @media (max-width: 640px) { .nav-links { display: none; } }
+
+  /* Hero */
+  .hero {
+    background: linear-gradient(180deg, #eaf5f1 0%, var(--bg) 100%);
+    padding: 56px 0 40px;
+    text-align: center;
+  }
+  .hero h1 {
+    font-size: clamp(28px, 5vw, 40px);
+    color: var(--primary-dark);
+    margin-bottom: 14px;
+    letter-spacing: 1px;
+  }
+  .hero p {
+    color: var(--muted); font-size: 17px; max-width: 560px; margin: 0 auto;
+  }
+  .hero .badge {
+    display: inline-block; background: #fff3e0; color: var(--accent);
+    padding: 4px 12px; border-radius: 999px; font-size: 13px;
+    margin-bottom: 18px; font-weight: 600;
+  }
+
+  /* Section */
+  section { padding: 40px 0; }
+  .section-title {
+    font-size: 24px; color: var(--primary-dark); text-align: center;
+    margin-bottom: 8px;
+  }
+  .section-sub {
+    text-align: center; color: var(--muted); margin-bottom: 30px;
+  }
+
+  /* Service cards */
+  .services {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 18px;
+  }
+  .service-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 22px;
+    transition: transform .2s, box-shadow .2s;
+  }
+  .service-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+  .service-card .icon {
+    width: 44px; height: 44px; border-radius: 12px;
+    background: #eaf5f1; display: grid; place-items: center;
+    font-size: 24px; margin-bottom: 14px;
+  }
+  .service-card h3 { font-size: 17px; margin-bottom: 6px; color: var(--primary-dark); }
+  .service-card p { font-size: 14px; color: var(--muted); }
+
+  /* Booking form */
+  .booking-wrap {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 20px; padding: 32px; box-shadow: var(--shadow);
+    max-width: 760px; margin: 0 auto;
+  }
+  .form-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 18px;
+  }
+  @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field.full { grid-column: 1 / -1; }
+  label { font-size: 14px; color: var(--text); font-weight: 600; }
+  label .req { color: var(--danger); }
+  input, select, textarea {
+    width: 100%; padding: 12px 14px; border: 1.5px solid var(--border);
+    border-radius: 10px; background: #fdfdfb; font-size: 15px;
+    font-family: inherit; color: var(--text);
+    transition: border-color .2s, box-shadow .2s;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none; border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(74,155,142,0.15);
+  }
+  textarea { resize: vertical; min-height: 80px; }
+
+  .session-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .session-opt {
+    border: 2px solid var(--border); border-radius: 12px;
+    padding: 16px; cursor: pointer; text-align: center;
+    transition: all .2s; background: #fdfdfb;
+  }
+  .session-opt input { display: none; }
+  .session-opt .emoji { font-size: 28px; margin-bottom: 6px; }
+  .session-opt .name { font-weight: 600; font-size: 15px; }
+  .session-opt .time { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .session-opt.checked {
+    border-color: var(--primary); background: #eaf5f1;
+  }
+  .session-opt.checked .name { color: var(--primary-dark); }
+
+  .form-actions { display: flex; gap: 12px; margin-top: 22px; align-items: center; flex-wrap: wrap; }
+  .btn {
+    padding: 13px 26px; border: none; border-radius: 10px;
+    font-size: 16px; font-weight: 600; cursor: pointer;
+    font-family: inherit; transition: transform .1s, box-shadow .2s;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: #fff; box-shadow: 0 4px 14px rgba(74,155,142,0.3);
+  }
+  .btn-primary:hover { transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-ghost {
+    background: transparent; color: var(--muted); border: 1.5px solid var(--border);
+  }
+  .btn-danger {
+    background: transparent; color: var(--danger); border: 1.5px solid #f3d5cc;
+    padding: 6px 14px; font-size: 13px;
+  }
+  .btn-danger:hover { background: #fceae5; }
+
+  .form-hint { font-size: 13px; color: var(--muted); }
+  .form-error { color: var(--danger); font-size: 13px; margin-top: 8px; display: none; }
+  .form-error.show { display: block; }
+
+  /* Appointment list */
+  .list-toolbar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 16px; flex-wrap: wrap; gap: 10px;
+  }
+  .chip {
+    padding: 6px 14px; border-radius: 999px; font-size: 13px;
+    border: 1.5px solid var(--border); background: var(--card);
+    cursor: pointer; transition: all .15s; color: var(--text);
+  }
+  .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .chip:hover:not(.active) { border-color: var(--primary); }
+
+  .appointments { display: grid; gap: 12px; }
+  .appointment {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px 20px;
+    display: grid; grid-template-columns: auto 1fr auto; gap: 16px;
+    align-items: center; transition: box-shadow .2s;
+  }
+  .appointment:hover { box-shadow: var(--shadow); }
+  .appointment .date-block {
+    background: #eaf5f1; border-radius: 10px; padding: 10px 14px;
+    text-align: center; min-width: 72px;
+  }
+  .appointment .date-day { font-size: 22px; font-weight: 700; color: var(--primary-dark); line-height: 1; }
+  .appointment .date-month { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .appointment .info .session {
+    display: inline-block; font-size: 12px; padding: 2px 10px;
+    border-radius: 999px; font-weight: 600; margin-bottom: 6px;
+  }
+  .appointment .session.am { background: #fff3e0; color: #c8821a; }
+  .appointment .session.pm { background: #e8eef9; color: #4a6fa5; }
+  .appointment .info .child { font-size: 15px; font-weight: 600; }
+  .appointment .info .meta { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .appointment .actions { display: flex; gap: 8px; }
+  @media (max-width: 640px) {
+    .appointment { grid-template-columns: auto 1fr; }
+    .appointment .actions { grid-column: 1 / -1; justify-content: flex-end; }
+  }
+
+  .empty-state {
+    text-align: center; padding: 50px 20px; color: var(--muted);
+    background: var(--card); border: 1px dashed var(--border); border-radius: 14px;
+  }
+  .empty-state .big { font-size: 40px; margin-bottom: 10px; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(100px);
+    background: var(--primary-dark); color: #fff; padding: 12px 22px;
+    border-radius: 10px; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    opacity: 0; transition: all .3s; z-index: 100; pointer-events: none;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(44,62,58,0.45);
+    display: none; align-items: center; justify-content: center; z-index: 200;
+    padding: 20px;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: var(--card); border-radius: 16px; padding: 28px;
+    max-width: 420px; width: 100%; box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+  }
+  .modal h3 { color: var(--primary-dark); margin-bottom: 8px; font-size: 18px; }
+  .modal p { color: var(--muted); font-size: 14px; margin-bottom: 20px; }
+  .modal .actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+  /* Footer */
+  footer {
+    background: var(--primary-dark); color: #d4ece6;
+    padding: 36px 0; text-align: center; margin-top: 40px;
+  }
+  footer .name { font-size: 18px; font-weight: 700; color: #fff; margin-bottom: 8px; }
+  footer p { font-size: 14px; opacity: .85; }
+  footer .phone { font-size: 20px; color: #fff; font-weight: 600; margin: 10px 0; display: inline-block; }
+
+  .info-box {
+    background: #fff; border-left: 4px solid var(--accent);
+    padding: 14px 18px; border-radius: 8px; font-size: 14px; color: var(--muted);
+    margin-top: 20px;
+  }
+  .info-box strong { color: var(--text); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="container nav">
+    <div class="logo">
+      <span class="mark">🤲</span>
+      <span>岢安小儿推拿</span>
+    </div>
+    <nav class="nav-links">
+      <a href="#services">服务项目</a>
+      <a href="#booking">在线预约</a>
+      <a href="#list">我的预约</a>
+      <a href="#contact">联系我们</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="container">
+    <span class="badge">🌿 绿色自然疗法 · 专业小儿推拿</span>
+    <h1>岢安小儿推拿</h1>
+    <p>为 0–12 岁宝宝提供专业、绿色、温和的小儿推拿调理服务，让孩子少打针少吃药，健康快乐成长。</p>
+  </div>
+</div>
+
+<section id="services">
+  <div class="container">
+    <h2 class="section-title">服务项目</h2>
+    <p class="section-sub">针对宝宝常见不适，辨证施治，手法柔和</p>
+    <div class="services">
+      <div class="service-card">
+        <div class="icon">🍃</div>
+        <h3>感冒发热</h3>
+        <p>风寒风热辨证推拿，退热解表，增强免疫力。</p>
+      </div>
+      <div class="service-card">
+        <div class="icon">🍎</div>
+        <h3>积食厌食</h3>
+        <p>健脾和胃，消食导滞，改善宝宝食欲不振。</p>
+      </div>
+      <div class="service-card">
+        <div class="icon">😴</div>
+        <h3>夜啼夜醒</h3>
+        <p>安神定惊，手法安抚，改善宝宝睡眠问题。</p>
+      </div>
+      <div class="service-card">
+        <div class="icon">🌬️</div>
+        <h3>咳嗽喘促</h3>
+        <p>宣肺化痰，止咳平喘，缓解宝宝咳嗽症状。</p>
+      </div>
+      <div class="service-card">
+        <div class="icon">💪</div>
+        <h3>体质调理</h3>
+        <p>捏脊、摩腹，强健脾胃，提升宝宝整体体质。</p>
+      </div>
+      <div class="service-card">
+        <div class="icon">🌸</div>
+        <h3>助长益智</h3>
+        <p>助长助长推拿，促进生长发育，提高智力。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="booking">
+  <div class="container">
+    <h2 class="section-title">在线预约</h2>
+    <p class="section-sub">选择日期和时段，填写宝宝信息即可完成预约</p>
+
+    <div class="booking-wrap">
+      <form id="bookForm" novalidate>
+        <div class="form-grid">
+          <div class="field">
+            <label for="bookDate">预约日期 <span class="req">*</span></label>
+            <input type="date" id="bookDate" required>
+          </div>
+          <div class="field">
+            <label for="bookService">调理项目 <span class="req">*</span></label>
+            <select id="bookService" required>
+              <option value="">请选择调理项目</option>
+              <option value="感冒发热推拿">感冒发热推拿</option>
+              <option value="积食厌食推拿">积食厌食推拿</option>
+              <option value="夜啼夜醒推拿">夜啼夜醒推拿</option>
+              <option value="咳嗽喘促推拿">咳嗽喘促推拿</option>
+              <option value="体质调理推拿">体质调理推拿</option>
+              <option value="助长益智推拿">助长益智推拿</option>
+            </select>
+          </div>
+          <div class="field full">
+            <label>预约时段 <span class="req">*</span></label>
+            <div class="session-picker">
+              <label class="session-opt" data-session="am">
+                <input type="radio" name="session" value="am" required>
+                <div class="emoji">🌅</div>
+                <div class="name">上午</div>
+                <div class="time">08:30 – 11:30</div>
+              </label>
+              <label class="session-opt" data-session="pm">
+                <input type="radio" name="session" value="pm">
+                <div class="emoji">🌇</div>
+                <div class="name">下午</div>
+                <div class="time">14:00 – 17:00</div>
+              </label>
+            </div>
+          </div>
+          <div class="field">
+            <label for="childName">宝宝姓名 <span class="req">*</span></label>
+            <input type="text" id="childName" placeholder="如：朵朵" required>
+          </div>
+          <div class="field">
+            <label for="childAge">宝宝年龄 <span class="req">*</span></label>
+            <input type="text" id="childAge" placeholder="如：3岁" required>
+          </div>
+          <div class="field full">
+            <label for="contactPhone">联系电话 <span class="req">*</span></label>
+            <input type="tel" id="contactPhone" placeholder="请输入11位手机号" maxlength="11" required>
+          </div>
+          <div class="field full">
+            <label for="note">备注说明</label>
+            <textarea id="note" placeholder="可选：宝宝近期症状、过敏史、希望调理的方向等"></textarea>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">提交预约</button>
+          <button type="reset" class="btn btn-ghost" id="resetBtn">清空</button>
+        </div>
+        <div class="form-error" id="formError"></div>
+        <div class="info-box">
+          <strong>温馨提示：</strong>推拿前请让宝宝空腹或饭后 1 小时以上，避免刚吃饱就推拿。预约成功后，我们会在 30 分钟内通过电话与您确认。
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section id="list">
+  <div class="container">
+    <h2 class="section-title">我的预约</h2>
+    <p class="section-sub">查看、修改、取消您已提交的预约</p>
+
+    <div class="list-toolbar">
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="chip active" data-filter="all">全部</button>
+        <button class="chip" data-filter="upcoming">待到店</button>
+        <button class="chip" data-filter="done">已完成</button>
+      </div>
+      <span class="form-hint" id="countHint"></span>
+    </div>
+
+    <div class="appointments" id="appointmentList"></div>
+  </div>
+</section>
+
+<section id="contact">
+  <div class="container">
+    <h2 class="section-title">联系我们</h2>
+    <p class="section-sub">到店咨询、预约确认或寻求帮助</p>
+    <div class="booking-wrap" style="text-align:center;">
+      <div style="font-size:48px; margin-bottom:16px;">📍</div>
+      <div style="font-size:18px; font-weight:600; color:var(--primary-dark); margin-bottom:6px;">岢安小儿推拿</div>
+      <p style="color:var(--muted); margin-bottom:20px;">专业小儿推拿 · 辨证施治 · 手法柔和</p>
+      <div style="display:flex; justify-content:center; gap:30px; flex-wrap:wrap; font-size:15px;">
+        <div>📞 <strong id="shopPhone">请补充店内电话</strong></div>
+        <div>🕐 <strong>营业时间：09:00 – 18:00</strong></div>
+      </div>
+      <div class="info-box" style="text-align:left;">
+        <strong>地址：</strong>请补充店内详细地址
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <div class="name">岢安小儿推拿</div>
+    <p>让每个宝宝都能享受绿色、自然、温和的推拿调理</p>
+    <p style="margin-top:12px; opacity:.7;">© 2024 岢安小儿推拿 · 本页面为预约演示版</p>
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal">
+    <h3>取消这条预约？</h3>
+    <p id="modalText">取消后无法恢复，确定要取消吗？</p>
+    <div class="actions">
+      <button class="btn btn-ghost" id="modalCancel">再想想</button>
+      <button class="btn btn-primary" id="modalConfirm" style="background:var(--danger);">确认取消</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  var STORAGE_KEY = 'kean_appointments';
+  var phoneRegex = /^1[3-9]\d{9}$/;
+
+  // ---------- Storage ----------
+  function loadAppointments() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    } catch(e) { return []; }
+  }
+  function saveAppointments(list) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  }
+
+  // ---------- Helpers ----------
+  function escapeHtml(str) {
+    var div = document.createElement('div');
+    div.textContent = str == null ? '' : String(str);
+    return div.innerHTML;
+  }
+
+  function formatDate(ts) {
+    var d = new Date(ts);
+    return {
+      day: d.getDate(),
+      month: (d.getMonth() + 1) + '月',
+      weekday: '日一二三四五六'[d.getDay()],
+      full: d.getFullYear() + '-' +
+            String(d.getMonth()+1).padStart(2,'0') + '-' +
+            String(d.getDate()).padStart(2,'0')
+    };
+  }
+
+  function isUpcoming(ts) {
+    var today = new Date(); today.setHours(0,0,0,0);
+    var d = new Date(ts); d.setHours(0,0,0,0);
+    return d >= today;
+  }
+
+  function showToast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(function() { t.classList.remove('show'); }, 2200);
+  }
+
+  // ---------- Session picker ----------
+  var sessionOpts = document.querySelectorAll('.session-opt');
+  sessionOpts.forEach(function(opt) {
+    opt.addEventListener('click', function(e) {
+      e.preventDefault();
+      sessionOpts.forEach(function(o) { o.classList.remove('checked'); });
+      opt.classList.add('checked');
+      opt.querySelector('input').checked = true;
+      document.getElementById('formError').classList.remove('show');
+    });
+  });
+
+  // ---------- Date min ----------
+  var dateInput = document.getElementById('bookDate');
+  var today = new Date();
+  var todayStr = today.getFullYear() + '-' +
+    String(today.getMonth()+1).padStart(2,'0') + '-' +
+    String(today.getDate()).padStart(2,'0');
+  dateInput.setAttribute('min', todayStr);
+  dateInput.value = todayStr;
+
+  // ---------- Form submit ----------
+  var form = document.getElementById('bookForm');
+  form.addEventListener('submit', function(e) {
+    e.preventDefault();
+    var errEl = document.getElementById('formError');
+    errEl.classList.remove('show');
+
+    var date = dateInput.value;
+    var session = document.querySelector('input[name="session"]:checked');
+    var service = document.getElementById('bookService').value;
+    var childName = document.getElementById('childName').value.trim();
+    var childAge = document.getElementById('childAge').value.trim();
+    var phone = document.getElementById('contactPhone').value.trim();
+    var note = document.getElementById('note').value.trim();
+
+    if (!date) { errEl.textContent = '请选择预约日期'; errEl.classList.add('show'); return; }
+    if (!session) { errEl.textContent = '请选择预约时段（上午或下午）'; errEl.classList.add('show'); return; }
+    if (!service) { errEl.textContent = '请选择调理项目'; errEl.classList.add('show'); return; }
+    if (!childName) { errEl.textContent = '请填写宝宝姓名'; errEl.classList.add('show'); return; }
+    if (!childAge) { errEl.textContent = '请填写宝宝年龄'; errEl.classList.add('show'); return; }
+    if (!phoneRegex.test(phone)) { errEl.textContent = '请输入正确的11位手机号码'; errEl.classList.add('show'); return; }
+
+    var appointments = loadAppointments();
+    appointments.push({
+      id: 'ap_' + Date.now() + '_' + Math.random().toString(36).slice(2,7),
+      date: date,
+      session: session.value,
+      service: service,
+      childName: childName,
+      childAge: childAge,
+      phone: phone,
+      note: note,
+      createdAt: Date.now()
+    });
+    saveAppointments(appointments);
+
+    showToast('预约提交成功，我们将尽快电话确认 🎉');
+    form.reset();
+    sessionOpts.forEach(function(o) { o.classList.remove('checked'); });
+    dateInput.value = todayStr;
+    renderList(currentFilter);
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function() {
+    sessionOpts.forEach(function(o) { o.classList.remove('checked'); });
+    dateInput.value = todayStr;
+    document.getElementById('formError').classList.remove('show');
+  });
+
+  // ---------- Render list ----------
+  var currentFilter = 'all';
+  var listEl = document.getElementById('appointmentList');
+  var countHint = document.getElementById('countHint');
+
+  function renderList(filter) {
+    currentFilter = filter || 'all';
+    var appointments = loadAppointments();
+
+    var isDone = function(a) {
+      return a.status === 'done' || !isUpcoming(new Date(a.date).getTime());
+    };
+
+    // hide cancelled (admin may cancel from backend)
+    appointments = appointments.filter(function(a) { return a.status !== 'cancelled'; });
+
+    if (filter === 'upcoming') {
+      appointments = appointments.filter(function(a) { return !isDone(a); });
+    } else if (filter === 'done') {
+      appointments = appointments.filter(function(a) { return isDone(a); });
+    }
+
+    // sort by date asc
+    appointments.sort(function(a, b) {
+      return new Date(a.date).getTime() - new Date(b.date).getTime();
+    });
+
+    countHint.textContent = '共 ' + appointments.length + ' 条预约';
+
+    if (appointments.length === 0) {
+      listEl.innerHTML = '<div class="empty-state"><div class="big">📋</div>暂无预约记录<br><span style="font-size:13px;">在上方填写表单即可创建预约</span></div>';
+      return;
+    }
+
+    var html = appointments.map(function(a) {
+      var d = formatDate(new Date(a.date).getTime());
+      var sessionLabel = a.session === 'am' ? '上午' : '下午';
+      var sessionClass = a.session === 'am' ? 'am' : 'pm';
+      var upcoming = a.status !== 'done' && isUpcoming(new Date(a.date).getTime());
+      var statusBadge = a.status === 'done'
+        ? '<span style="font-size:12px; color:#2f8f6b; font-weight:600;">已完成</span>'
+        : (upcoming
+          ? '<span style="font-size:12px; color:var(--primary); font-weight:600;">待到店</span>'
+          : '<span style="font-size:12px; color:var(--muted);">已过期</span>');
+
+      var noteHtml = a.note
+        ? '<div class="meta">备注：' + escapeHtml(a.note) + '</div>'
+        : '';
+
+      return '' +
+        '<div class="appointment" data-id="' + a.id + '">' +
+          '<div class="date-block">' +
+            '<div class="date-day">' + d.day + '</div>' +
+            '<div class="date-month">' + d.month + '周' + d.weekday + '</div>' +
+          '</div>' +
+          '<div class="info">' +
+            '<span class="session ' + sessionClass + '">' + sessionLabel + '</span>' +
+            '<div class="child">' + escapeHtml(a.childName) + ' · ' + escapeHtml(a.childAge) + '</div>' +
+            '<div class="meta">' + escapeHtml(a.service) + ' · ' + escapeHtml(a.phone) + '</div>' +
+            noteHtml +
+            statusBadge +
+          '</div>' +
+          '<div class="actions">' +
+            (upcoming
+              ? '<button class="btn btn-danger" data-action="cancel" data-id="' + a.id + '">取消</button>'
+              : '') +
+          '</div>' +
+        '</div>';
+    }).join('');
+
+    listEl.innerHTML = html;
+  }
+
+  // ---------- Filter chips ----------
+  document.querySelectorAll('.chip').forEach(function(chip) {
+    chip.addEventListener('click', function() {
+      document.querySelectorAll('.chip').forEach(function(c) { c.classList.remove('active'); });
+      chip.classList.add('active');
+      renderList(chip.dataset.filter);
+    });
+  });
+
+  // ---------- Cancel action (delegation) ----------
+  var modal = document.getElementById('confirmModal');
+  var modalText = document.getElementById('modalText');
+  var pendingCancelId = null;
+
+  listEl.addEventListener('click', function(e) {
+    var btn = e.target.closest('[data-action="cancel"]');
+    if (!btn) return;
+    pendingCancelId = btn.dataset.id;
+    var appt = loadAppointments().find(function(a) { return a.id === pendingCancelId; });
+    if (appt) {
+      var d = formatDate(new Date(appt.date).getTime());
+      modalText.textContent = '将取消 ' + d.full + ' ' + (appt.session === 'am' ? '上午' : '下午') +
+        ' 的预约（' + appt.childName + '），取消后无法恢复，确定吗？';
+    }
+    modal.classList.add('show');
+  });
+
+  document.getElementById('modalCancel').addEventListener('click', function() {
+    modal.classList.remove('show');
+    pendingCancelId = null;
+  });
+  document.getElementById('modalConfirm').addEventListener('click', function() {
+    if (!pendingCancelId) return;
+    var appointments = loadAppointments().filter(function(a) { return a.id !== pendingCancelId; });
+    saveAppointments(appointments);
+    modal.classList.remove('show');
+    pendingCancelId = null;
+    showToast('预约已取消');
+    renderList(currentFilter);
+  });
+  modal.addEventListener('click', function(e) {
+    if (e.target === modal) {
+      modal.classList.remove('show');
+      pendingCancelId = null;
+    }
+  });
+
+  // ---------- Init ----------
+  renderList('all');
+})();
+</script>
+</body>
+</html>
